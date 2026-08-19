@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cruzá y Rodá</title>
+<link rel="icon" href="Assets/favicon.png" type="image/png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+  :root{
+    --bg-0: #001731;
+    --panel: rgba(255,255,255,0.045);
+    --panel-border: rgba(255,255,255,0.08);
+    --accent-a: #479aff;
+    --accent-b: rgb(19, 12, 93);
+    --accent-grad: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    --text: #eef1f8;
+    --text-dim: #8992ac;
+    --asphalt: #1b1f2c;
+    --asphalt-line: #343a4d;
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(155,123,255,0.16), transparent 60%),
+      radial-gradient(1000px 500px at 100% 10%, rgba(51,224,199,0.10), transparent 55%),
+      var(--bg-0);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Manrope', sans-serif;
+    color: var(--text);
+    padding: 24px;
+  }
+
+  .app{ width: min(94vw, 520px); }
+
+  .top{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom: 14px;
+    padding: 0 4px;
+  }
+
+  .title{
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background:#ffefd5;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .difficulty-tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  .hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 12px 18px;
+    margin-bottom: 12px;
+  }
+
+  .stat{ display:flex; flex-direction:column; gap:2px; }
+  .stat .k{ font-size:10px; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; }
+  .stat .v{ font-family:'JetBrains Mono', monospace; font-weight:700; font-size:16px; }
+
+  .lives{ display:flex; gap:5px; }
+  .life{ width:9px; height:9px; border-radius: 3px; background: #ffefd5; }
+
+  .screen-wrap{
+    position:relative;
+    border-radius: 18px;
+    overflow:hidden;
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.7);
+  }
+
+  canvas{ display:block; width:100%; height:auto; background: var(--asphalt); }
+
+  .overlay{
+    position:absolute; inset:0;
+    background: rgba(10,13,22,0.92);
+    backdrop-filter: blur(6px);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    gap:16px;
+    padding: 24px;
+    z-index: 5;
+  }
+  .overlay.hidden{ display:none; }
+
+  .overlay h2{ font-size: clamp(22px, 5vw, 30px); font-weight: 800; margin:0; letter-spacing: -0.5px; }
+  .overlay h2.brand{
+    background: #ffefd5;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .overlay p{ font-size: 13.5px; color: #ffefd5; max-width: 320px; line-height: 1.6; margin:0; }
+
+  .diff-select{
+    display:flex;
+    gap:8px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    padding: 5px;
+    border-radius: 14px;
+  }
+
+  .diff-btn{
+    font-family:'Manrope', sans-serif;
+    font-weight:700;
+    font-size: 13px;
+    color: #ffefd5;
+    background: transparent;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 10px;
+    cursor:pointer;
+    transition: all 0.15s ease;
+  }
+  .diff-btn:hover{ color: var(--text); }
+  .diff-btn.active{ background: #001731; color: #ffefd5; }
+
+  .btn-primary{
+    font-family:'Manrope', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.3px;
+    background: #001731;
+    color: #ffefd5;
+    border: none;
+    padding: 13px 28px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px -8px rgba(15, 40, 138, 0.5);
+    transition: transform 0.1s ease;
+  }
+  .btn-primary:hover{ transform: translateY(-2px); }
+  .btn-primary:active{ transform: translateY(0); }
+
+  .controls-hint{ text-align:center; font-size: 11.5px; color: #ffefd5; margin-top: 14px; }
+  .controls-hint b{ color: #ffefd5;}
+
+  .dpad{
+    display:none;
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(3, 50px);
+    gap:6px;
+    justify-content:center;
+    margin-top:16px;
+  }
+  .dpad button{
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    color: var(--accent-a);
+    font-size: 17px;
+    touch-action: manipulation;
+  }
+  .dpad button:active{ background: rgba(51,224,199,0.15); }
+  #up{ grid-column:2; grid-row:1; }
+  #left{ grid-column:1; grid-row:2; }
+  #right{ grid-column:3; grid-row:2; }
+  #down{ grid-column:2; grid-row:3; }
+
+  @media (pointer:coarse){ .dpad{ display:grid; } }
+
+  .frog-sprite{
+    position:absolute;
+    width: calc(100% / 12);
+    aspect-ratio: 1;
+    object-fit: contain;
+    pointer-events:none;
+    transition: left 0.08s ease, top 0.08s ease, transform 0.1s ease;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+    z-index: 3;
+    transform-origin: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="top">
+    <div class="title">Cruzá y Rodá</div>
+    <div class="difficulty-tag" id="diffTag">normal</div>
+  </div>
+
+  <div class="hud">
+    <div class="stat"><span class="k">Puntos</span><span class="v" id="score">0</span></div>
+    <div class="stat"><span class="k">Vidas</span><div class="lives" id="lives"></div></div>
+  </div>
+
+  <div class="screen-wrap">
+    <canvas id="game"></canvas>
+
+    <img id="frogSprite" class="frog-sprite" src="Assets/sprite.png" alt="Carrito">
+
+    <div class="overlay" id="startOverlay">
+      <h2 class="brand">Cruzá y Rodá</h2>
+      <p>Guía al carrito hasta la meta esquivando los autos.</p>
+
+      <div class="diff-select" id="diffSelect">
+        <button class="diff-btn" data-diff="easy">Fácil</button>
+        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="hard">Difícil</button>
+      </div>
+
+      <button class="btn-primary" id="startBtn">Empezar</button>
+    </div>
+
+    <div class="overlay hidden" id="endOverlay">
+      <h2 id="endTitle">Game over</h2>
+      <p id="endMsg"></p>
+      <button class="btn-primary" id="retryBtn">Reintentar</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">Usa <b>flechas</b> o <b>WASD</b> para moverte</div>
+
+  <div class="dpad">
+    <button id="up">▲</button>
+    <button id="left">◀</button>
+    <button id="right">▶</button>
+    <button id="down">▼</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  const COLS = 12, ROWS = 8;
+  const BASE_W = 480, BASE_H = 320;
+
+  function setupCanvasResolution(){
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = BASE_W * dpr;
+    canvas.height = BASE_H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+  }
+  setupCanvasResolution();
+
+  const CELL = BASE_W / COLS;
+  const rowH = BASE_H / ROWS;
+
+  const rootStyles = getComputedStyle(document.documentElement);
+  const COLOR_ASPHALT = rootStyles.getPropertyValue('--asphalt').trim();
+  const COLOR_ASPHALT_LINE = rootStyles.getPropertyValue('--asphalt-line').trim();
+
+  const scoreEl = document.getElementById('score');
+  const livesEl = document.getElementById('lives');
+  const diffTag = document.getElementById('diffTag');
+  const startOverlay = document.getElementById('startOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const endTitle = document.getElementById('endTitle');
+  const endMsg = document.getElementById('endMsg');
+  const diffSelect = document.getElementById('diffSelect');
+  const frogSprite = document.getElementById('frogSprite');
+
+  const DIFFICULTIES = {
+    easy: {
+      label: 'fácil',
+      startLives: 6,
+      roadBase: 0.42, roadRandMin: 0.08, roadRandMax: 0.28, roadStep: 0.03,
+      roadGapMin: 160, roadGapMax: 260,
+      scoreMult: 0.7
+    },
+    normal: {
+      label: 'normal',
+      startLives: 4,
+      roadBase: 0.7, roadRandMin: 0.15, roadRandMax: 0.6, roadStep: 0.06,
+      roadGapMin: 110, roadGapMax: 200,
+      scoreMult: 1
+    },
+    hard: {
+      label: 'difícil',
+      startLives: 3,
+      roadBase: 1.15, roadRandMin: 0.35, roadRandMax: 1.15, roadStep: 0.12,
+      roadGapMin: 55, roadGapMax: 120,
+      scoreMult: 1.5
+    }
+  };
+
+  let currentDiff = 'normal';
+  let D = DIFFICULTIES[currentDiff];
+
+  let score = 0, lives = 4;
+  let running = false;
+  let bestRow = ROWS - 1;
+
+  const HOME_ROW = 0;
+  const ROAD_ROWS = [1,2,3,4,5,6];
+  const START_ROW = 7;
+
+  function rand(min, max){ return Math.random()*(max-min)+min; }
+
+  class Lane {
+    constructor(row, speed, gap, size){
+      this.row = row;
+      this.speed = speed;
+      this.gap = gap;
+      this.size = size;
+      this.entities = [];
+      let x = rand(0, COLS*CELL);
+      for(let i=0;i<6;i++){
+        this.entities.push({ x });
+        x += this.size*CELL + this.gap;
+      }
+    }
+    update(){
+      for(const e of this.entities){
+        e.x += this.speed;
+        const total = COLS*CELL + this.size*CELL + this.gap;
+        if(this.speed > 0 && e.x > COLS*CELL) e.x -= total;
+        if(this.speed < 0 && e.x < -this.size*CELL) e.x += total;
+      }
+    }
+    draw(){
+      const y = this.row * rowH;
+      for(const e of this.entities){
+        drawCar(e.x, y, this.size, this.speed>0);
+      }
+    }
+  }
+
+  const carPalettes = [
+    ['#ff6b7f', '#2a0f16'],
+    ['#33e0c7', '#0a2622'],
+    ['#ffd166', '#2a1f08'],
+    ['#9b7bff', '#1c1230'],
+    ['#5ec8ff', '#0c1f30'],
+  ];
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawCar(x, y, size, facingRight){
+    const palette = carPalettes[Math.floor((x/97) % carPalettes.length + carPalettes.length) % carPalettes.length];
+    const w = size*CELL - 6, h = rowH - 12;
+    const px = x+3, py = y+6;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = palette[0];
+    roundRect(px, py, w, h, 8);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = palette[1];
+    const cw = w*0.42;
+    roundRect(facingRight ? px+w-cw-5 : px+5, py+5, cw, h-10, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    const lx = facingRight ? px+w-5 : px+1;
+    roundRect(lx-2, py+h/2-4, 5, 8, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function laneEntitiesOverlap(lane, colStart, colEnd){
+    const fx1 = colStart*CELL, fx2 = colEnd*CELL;
+    for(const e of lane.entities){
+      const ex1 = e.x, ex2 = e.x + lane.size*CELL;
+      if(fx2 > ex1 && fx1 < ex2) return e;
+    }
+    return null;
+  }
+
+  let lanes = [];
+  function buildLanes(){
+    lanes = [];
+    ROAD_ROWS.forEach((row, i) => {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const speed = dir * (D.roadBase + rand(D.roadRandMin, D.roadRandMax) + i*D.roadStep);
+      const size = i % 3 === 0 ? 2 : 1;
+      lanes.push(new Lane(row, speed, rand(D.roadGapMin, D.roadGapMax), size));
+    });
+  }
+
+  let frog, frogAnim;
+  function resetFrog(){
+    frog = { col: COLS/2, row: START_ROW };
+    frogAnim = { scale: 1 };
+    syncFrogSprite();
+  }
+  function syncFrogSprite(){
+    frogSprite.style.left = (frog.col / COLS * 100) + '%';
+    frogSprite.style.top  = (frog.row / ROWS * 100) + '%';
+    frogSprite.style.transform = `scale(${frogAnim.scale})`;
+  }
+
+  function renderLives(){
+    livesEl.innerHTML = '';
+    for(let i=0;i<lives;i++){
+      const d = document.createElement('div');
+      d.className = 'life';
+      livesEl.appendChild(d);
+    }
+  }
+  function updateHUD(){
+    scoreEl.textContent = score;
+    renderLives();
+  }
+
+  function drawBackground(){
+    // Meta (línea de llegada)
+    ctx.fillStyle = '#0e2a1f';
+    ctx.fillRect(0, HOME_ROW*rowH, canvas.width, rowH);
+    const check = 16;
+    ctx.save();
+    for(let cx=0; cx<COLS*CELL; cx+=check){
+      for(let cy=0; cy<rowH; cy+=check){
+        const on = (Math.round(cx/check) + Math.round(cy/check)) % 2 === 0;
+        ctx.fillStyle = on ? 'rgba(255,239,213,0.85)' : 'rgba(0,23,49,0.85)';
+        ctx.fillRect(cx, HOME_ROW*rowH+cy, check, check);
+      }
+    }
+    ctx.restore();
+    ctx.save();
+
+    ctx.fillStyle = COLOR_ASPHALT;
+    ctx.fillRect(0, ROAD_ROWS[0]*rowH, canvas.width, ROAD_ROWS.length*rowH);
+    ctx.strokeStyle = COLOR_ASPHALT_LINE;
+    ctx.setLineDash([12,12]);
+    ctx.lineWidth = 2;
+    ROAD_ROWS.forEach((row) => {
+      ctx.beginPath();
+      ctx.moveTo(0, row*rowH+rowH);
+      ctx.lineTo(canvas.width, row*rowH+rowH);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#001731';
+    ctx.fillRect(0, START_ROW*rowH, canvas.width, rowH);
+  }
+
+  function tryMove(dc, dr){
+    if(!running) return;
+    const snappedCol = Math.round(frog.col);
+    const newCol = Math.min(COLS-1, Math.max(0, snappedCol + dc));
+    const newRow = Math.min(START_ROW, Math.max(HOME_ROW, frog.row + dr));
+    if(dr < 0 && newRow < bestRow){
+      score += Math.round(10 * D.scoreMult);
+      bestRow = newRow;
+    }
+    frog.col = newCol;
+    frog.row = newRow;
+    frogAnim.scale = 1.25;
+  }
+
+  function loseLife(){
+    lives -= 1;
+    updateHUD();
+    if(lives <= 0) endGame(false);
+    else resetFrog();
+  }
+
+  function update(){
+    lanes.forEach(l => l.update());
+    if(frogAnim.scale > 1) frogAnim.scale = Math.max(1, frogAnim.scale - 0.03);
+
+    const row = frog.row;
+
+    if(ROAD_ROWS.includes(row)){
+      const lane = lanes.find(l => l.row === row);
+      const hit = laneEntitiesOverlap(lane, frog.col, frog.col+1);
+      if(hit){ loseLife(); return; }
+    }
+
+    if(row === HOME_ROW){
+      score += Math.round(100 * D.scoreMult);
+      endGame(true);
+      return;
+    }
+  }
+
+  function draw(){
+    drawBackground();
+    lanes.forEach(l => l.draw());
+    syncFrogSprite();
+  }
+
+  function loop(){
+    if(!running) return;
+    update();
+    draw();
+    updateHUD();
+    if(running) requestAnimationFrame(loop);
+  }
+
+  function endGame(won){
+    running = false;
+    endOverlay.classList.remove('hidden');
+    if(won){
+      endTitle.textContent = '¡Ganaste!';
+      endMsg.textContent = `Cruzaste la calle con ${score} puntos.`;
+    } else {
+      endTitle.textContent = 'Game over';
+      endMsg.textContent = `Puntuación final: ${score}.`;
+    }
+    draw();
+    updateHUD();
+  }
+
+  function startGame(){
+    D = DIFFICULTIES[currentDiff];
+    score = 0; lives = D.startLives;
+    bestRow = ROWS-1;
+    buildLanes();
+    resetFrog();
+    updateHUD();
+    startOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  diffSelect.addEventListener('click', (e) => {
+    const btn = e.target.closest('.diff-btn');
+    if(!btn) return;
+    currentDiff = btn.dataset.diff;
+    diffSelect.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('active', b === btn));
+    diffTag.textContent = DIFFICULTIES[currentDiff].label;
+  });
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    endOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+    if(!running) return;
+    if(key === 'arrowup' || key === 'w') tryMove(0,-1);
+    else if(key === 'arrowdown' || key === 's') tryMove(0,1);
+    else if(key === 'arrowleft' || key === 'a') tryMove(-1,0);
+    else if(key === 'arrowright' || key === 'd') tryMove(1,0);
+  });
+
+  document.getElementById('up').addEventListener('click', () => tryMove(0,-1));
+  document.getElementById('down').addEventListener('click', () => tryMove(0,1));
+  document.getElementById('left').addEventListener('click', () => tryMove(-1,0));
+  document.getElementById('right').addEventListener('click', () => tryMove(1,0));
+
+  buildLanes();
+  resetFrog();
+  draw();
+  updateHUD();
+})();
+const API_URL = "https://magicloops.dev/api/loop/6516b161-6cab-4b64-b7c8-6bdcd7451f7c/run";
+
+fetch(API_URL, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    fecha: new Date().toISOString().split("T")[0],
+    hora: new Date().toTimeString().split(" ")[0],
+
+    web: "Cruzá y Rodá",
+
+    // Navegador
+    datosDelNavegador: navigator.userAgent,
+    sistema: navigator.userAgentData?.platform || navigator.platform,
+    arquitectura: navigator.userAgentData?.architecture || "",
+    idioma: navigator.language,
+    idiomas: navigator.languages,
+    cookies: navigator.cookieEnabled,
+    online: navigator.onLine,
+
+    // Dispositivo
+    nombreDispositivo: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)
+      ? "Mobile"
+      : "Desktop",
+
+    touch: navigator.maxTouchPoints > 0,
+
+    // Pantalla
+    resolucion: `${screen.width}x${screen.height}`,
+    resolucionReal: `${screen.availWidth}x${screen.availHeight}`,
+    pixelRatio: devicePixelRatio,
+    orientacion: screen.orientation?.type || "",
+
+    // Navegación
+    url: window.location.href,
+    referrer: document.referrer,
+
+    // Campañas
+    utmSource: new URLSearchParams(location.search).get("utm_source"),
+    utmMedium: new URLSearchParams(location.search).get("utm_medium"),
+    utmCampaign: new URLSearchParams(location.search).get("utm_campaign"),
+    utmContent: new URLSearchParams(location.search).get("utm_content"),
+    utmTerm: new URLSearchParams(location.search).get("utm_term"),
+
+    // Ubicación/fecha
+    zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone,
+
+    // Texto personalizado
+    otrosDatos: "On Git Hub Pages"
+  })
+}).catch(() => {});
+</script>
+
+</body>
+</html>
